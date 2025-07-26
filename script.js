@@ -136,45 +136,60 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
+    function finishAudioInit() {
+        logError("Finalizing audio initialization.");
+        isAudioInitialized = true;
+        audioStatus.textContent = 'Audio: Active';
+        audioUnlockGroup.style.display = 'none';
+        engineControls.style.display = 'block';
+
+        // Play and pause a silent sound to help with iOS audio routing.
+        const playPromise = unlockAudioElement.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                unlockAudioElement.pause();
+                logError("Silent audio played and paused to prime output.");
+            }).catch(error => {
+                logError(`Silent audio priming failed: ${error}`);
+            });
+        }
+    }
+
     function initAudio() {
-        if (isAudioInitialized) return;
+        if (isAudioInitialized) {
+            logError("Audio is already initialized.");
+            return;
+        }
+
         logError("Attempting to initialize audio...");
 
+        // Create context if it doesn't exist.
         if (!audioContext) {
-            logError("Creating new AudioContext...");
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                logError("New AudioContext created.");
+            } catch (e) {
+                logError(`Failed to create AudioContext: ${e}`);
+                audioStatus.textContent = 'Audio: Not Supported';
+                return;
+            }
         }
-        logError(`Initial AudioContext state: ${audioContext.state}`);
 
-        // On iOS, resume() must be called first.
+        logError(`AudioContext state is: ${audioContext.state}`);
+
+        // If context is suspended, it needs to be resumed by a user gesture.
         if (audioContext.state === 'suspended') {
             audioContext.resume().then(() => {
-                logError(`AudioContext state after resume: ${audioContext.state}`);
-                // Now that the context is active, try playing the silent audio.
-                const playPromise = unlockAudioElement.play();
-                if (playPromise !== undefined) {
-                    playPromise.catch(e => {
-                        logError(`Silent audio play failed (as expected on some browsers): ${e}`);
-                    }).finally(() => {
-                        unlockAudioElement.pause();
-                        logError("Audio unlocked and ready.");
-                        isAudioInitialized = true;
-                        audioStatus.textContent = 'Audio: Active';
-                        audioUnlockGroup.style.display = 'none';
-                        engineControls.style.display = 'block';
-                    });
-                }
+                logError(`AudioContext resumed. New state: ${audioContext.state}`);
+                finishAudioInit();
             }).catch(e => {
                 logError(`AudioContext.resume() failed: ${e}`);
                 audioStatus.textContent = 'Audio: Error';
             });
-        } else {
-            // Context is already running, no need to resume.
-            logError("AudioContext already running.");
-            isAudioInitialized = true;
-            audioStatus.textContent = 'Audio: Active';
-            audioUnlockGroup.style.display = 'none';
-            engineControls.style.display = 'block';
+        } else if (audioContext.state === 'running') {
+            // If it's already running, we're good to go.
+            logError("AudioContext is already running.");
+            finishAudioInit();
         }
     }
 
