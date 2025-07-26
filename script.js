@@ -74,23 +74,29 @@ document.addEventListener('DOMContentLoaded', () => {
         oscillator.connect(gainNode);
         gainNode.connect(audioContext.destination);
 
-        oscillator.type = 'sine';
-        const frequency = isMobile() ? 880 : 120; // Higher frequency for mobile
+        const isMobileDevice = isMobile();
+        const frequency = isMobileDevice ? 880 : 120;
+        const duration = isMobileDevice ? 0.05 : 0.02; // Longer pulse for mobile
+        
+        oscillator.type = isMobileDevice ? 'sawtooth' : 'sine'; // Richer tone for mobile
         oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
         gainNode.gain.setValueAtTime(1, audioContext.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.02);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
         oscillator.start(audioContext.currentTime);
-        oscillator.stop(audioContext.currentTime + 0.02);
+        oscillator.stop(audioContext.currentTime + duration);
     }
 
     function fireCylinder(cylinderNumber) {
         const cylinder = document.getElementById(`cylinder-${cylinderNumber}`);
         if (cylinder) {
-            cylinder.classList.add('firing');
+            // Clone and replace the node to restart the animation
+            const newCylinder = cylinder.cloneNode(true);
+            cylinder.parentNode.replaceChild(newCylinder, cylinder);
+            
+            newCylinder.classList.add('firing');
             playPulse();
-            setTimeout(() => {
-                cylinder.classList.remove('firing');
-            }, 20); // Shorten visual flash to match audio
+
+            // No need for setTimeout to remove the class, animation handles the visual state
         }
     }
 

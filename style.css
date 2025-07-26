@@ -83,12 +83,22 @@ button:hover {
     gap: 20px;
 }
 
+@keyframes firing-animation {
+    0% {
+        background-color: #ff0000;
+        box-shadow: 0 0 20px #ff0000, 0 0 30px #ff0000;
+    }
+    100% {
+        background-color: #444;
+        box-shadow: none;
+    }
+}
+
 .cylinder {
     width: 60px;
     height: 60px;
     background-color: #444;
     border-radius: 50%;
-    transition: background-color 0.05s, box-shadow 0.05s;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -98,8 +108,7 @@ button:hover {
 }
 
 .cylinder.firing {
-    background-color: #ff0000;
-    box-shadow: 0 0 20px #ff0000, 0 0 30px #ff0000;
+    animation: firing-animation 0.05s linear;
 }
 
 #engine-info {
