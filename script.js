@@ -79,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gainNode.connect(audioContext.destination);
 
         const isMobileDevice = isMobile();
-        const frequency = isMobileDevice ? 880 : 120;
-        const duration = isMobileDevice ? 0.05 : 0.02; // Longer pulse for mobile
+        const frequency = isMobileDevice ? 480 : 120;
+        const duration = isMobileDevice ? 0.04 : 0.02; // Longer pulse for mobile
         
         oscillator.type = isMobileDevice ? 'sawtooth' : 'sine'; // Richer tone for mobile
         oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
