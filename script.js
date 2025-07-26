@@ -70,60 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    function initAudio() {
-        if (isAudioInitialized) return Promise.resolve(true);
-
-        return new Promise((resolve, reject) => {
-            // First, play and pause the silent audio element to unlock speaker playback on iOS
-            const playPromise = unlockAudioElement.play();
-            if (playPromise !== undefined) {
-                playPromise.then(() => {
-                    unlockAudioElement.pause();
-                    
-                    // Now, initialize the AudioContext
-                    if (!audioContext) {
-                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    }
-
-                    if (audioContext.state === 'suspended') {
-                        audioContext.resume().then(() => {
-                            isAudioInitialized = true;
-                            audioStatus.textContent = 'Audio: Active';
-                            resolve(true);
-                        }).catch(e => {
-                            console.error("AudioContext resume failed", e);
-                            audioStatus.textContent = 'Audio: Error';
-                            reject(false);
-                        });
-                    } else {
-                        isAudioInitialized = true;
-                        audioStatus.textContent = 'Audio: Active';
-                        resolve(true);
-                    }
-                }).catch(error => {
-                    console.error("Silent audio playback failed", error);
-                    // Still try to initialize AudioContext as a fallback
-                    if (!audioContext) {
-                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    }
-                    if (audioContext.state === 'suspended') {
-                        audioContext.resume().then(() => {
-                            isAudioInitialized = true;
-                            audioStatus.textContent = 'Audio: Active';
-                            resolve(true);
-                        }).catch(e => {
-                             audioStatus.textContent = 'Audio: Error';
-                             reject(false);
-                        });
-                    } else {
-                         isAudioInitialized = true;
-                         audioStatus.textContent = 'Audio: Active';
-                         resolve(true);
-                    }
-                });
-            }
-        });
-    }
 
     function playPulse() {
         if (!audioContext) return;
@@ -179,12 +125,43 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
-    async function startEngine() {
+    function startEngine() {
         if (!isAudioInitialized) {
-            const audioReady = await initAudio();
-            if (!audioReady) return;
+            // Create and resume the AudioContext
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            // Play the silent audio to unlock speakers on iOS
+            const playPromise = unlockAudioElement.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    console.error("Silent audio playback failed but continuing.", error);
+                }).then(() => {
+                     unlockAudioElement.pause();
+                });
+            }
+
+            if (audioContext.state === 'suspended') {
+                audioContext.resume().then(() => {
+                    isAudioInitialized = true;
+                    audioStatus.textContent = 'Audio: Active';
+                    toggleEngineState();
+                }).catch(e => {
+                    console.error("AudioContext resume failed", e);
+                    audioStatus.textContent = 'Audio: Error';
+                });
+            } else {
+                isAudioInitialized = true;
+                audioStatus.textContent = 'Audio: Active';
+                toggleEngineState();
+            }
+        } else {
+            toggleEngineState();
         }
-        
+    }
+
+    function toggleEngineState() {
         if (isRunning) {
             isRunning = false;
             cancelAnimationFrame(animationFrameId);
@@ -214,10 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function startSweep() {
+    function startSweep() {
         if (!isAudioInitialized) {
-            const audioReady = await initAudio();
-            if (!audioReady) return;
+            startEngine(); // This will handle initialization and then the user can click again
+            return;
         }
 
         if (sweepInterval) {
