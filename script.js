@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    function playPulse(cylinderNumber) {
+    function playPulse(cylinderNumber, rpm) {
         if (!audioContext || audioContext.state !== 'running') {
             return;
         }
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const baseFrequency = 120;
         const disharmonyFactor = 20; // Controls the max pitch difference
         const frequency = baseFrequency + (cylinderNumber - 1) * disharmonyFactor * toneSliderValue;
-        const duration = 0.02;
+        const duration = 30 / rpm;
         
         // Simplified envelope for maximum compatibility
         gainNode.gain.setValueAtTime(1, now);
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, (duration + 0.1) * 1000);
     }
 
-    function fireCylinder(cylinderNumber) {
+    function fireCylinder(cylinderNumber, rpm) {
         const cylinder = document.getElementById(`cylinder-${cylinderNumber}`);
         if (cylinder) {
             // Clone and replace the node to restart the animation
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cylinder.parentNode.replaceChild(newCylinder, cylinder);
             
             newCylinder.classList.add('firing');
-            playPulse(cylinderNumber);
+            playPulse(cylinderNumber, rpm);
 
             // No need for setTimeout to remove the class, animation handles the visual state
         }
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (timestamp - lastFireTime >= delay) {
             const cylinderToFire = selectedEngine.firingOrder[fireIndex];
-            fireCylinder(cylinderToFire);
+            fireCylinder(cylinderToFire, rpm);
             
             fireIndex = (fireIndex + 1) % selectedEngine.cylinders;
             lastFireTime = timestamp;

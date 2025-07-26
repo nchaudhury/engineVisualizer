@@ -10,6 +10,7 @@
     <div class="container">
         <h1>Engine Firing Order Visualizer</h1>
         <h3>On iOS? Unmute your phone to hear the tone</h3>
+        <h4>See and hear the firing orders of different engine and crankshaft configurations</h4>
         <div class="controls">
             <div class="control-group">
                 <label for="engine-select">Engine Type:</label>
@@ -35,8 +36,8 @@
                 <input type="range" id="rpm-slider" min="10" max="10000" value="1000" step="10">
             </div>
             <div class="control-group">
-                <label for="tone-slider">Tone Disharmony: <span id="tone-value">0.5</span></label>
-                <input type="range" id="tone-slider" min="0" max="1" value="0.5" step="0.01">
+                <label for="tone-slider">Cylinder Disharmony: <span id="tone-value">1</span></label>
+                <input type="range" id="tone-slider" min="0" max="1" value="1" step="0.01">
             </div>
             <div class="control-group" id="engine-controls" style="display: none;">
                 <button id="start-button">Start Engine</button>
@@ -51,6 +52,14 @@
         <div id="audio-status">Audio: Disabled</div>
         <div id="visualizer"></div>
         <div id="engine-info"></div>
+        <div id ="crank-info">
+            <h5>Cross Plane Crankshaft</h5>
+            A cross plane crankshaft features crankpins positioned at 90-degree intervals, creating an uneven firing order that produces the distinctive rumbling exhaust note associated with American V8s. 
+            The cross plane configuration reduces second-order vibrations and provides smoother operation, making it ideal for larger displacement engines, luxury vehicles, and applications where refinement is prioritized over the high-rev capabilities of flat plane alternatives.
+            Cross plane crankshafts are heavier than flat plane designs, limiting high-RPM performance and throttle response. 
+            The uneven firing intervals create more complex exhaust tuning challenges. 
+            The additional counterweights increase rotational inertia, making the engine less responsive to quick acceleration changes. 
+        </div>
     </div>
     <script src="script.js"></script>
 </body>

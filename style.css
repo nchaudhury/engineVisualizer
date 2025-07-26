@@ -118,7 +118,13 @@ button:hover {
     border-radius: 10px;
     text-align: left;
 }
-
+#crank-info {
+    margin-top: 20px;
+    background-color: #3a3a3a;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: left;
+}
 #engine-info h3 {
     margin-top: 0;
     color: #ff6b6b;
