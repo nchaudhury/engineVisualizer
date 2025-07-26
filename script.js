@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const startIdleButton = document.getElementById('start-idle-button');
     const startVisualButton = document.getElementById('start-visual-button');
     const sweepButton = document.getElementById('sweep-button');
+    const toneSlider = document.getElementById('tone-slider');
+    const toneValue = document.getElementById('tone-value');
     const visualizer = document.getElementById('visualizer');
     const engineInfo = document.getElementById('engine-info');
     const audioStatus = document.getElementById('audio-status');
@@ -39,10 +41,6 @@ document.addEventListener('DOMContentLoaded', () => {
         v10: { name: 'V10', cylinders: 10, layout: [[1, 3, 5, 7, 9], [2, 4, 6, 8, 10]], firingOrder: [1, 6, 5, 10, 2, 7, 3, 8, 4, 9], firingIntervals: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72] },
         v12: { name: 'V12', cylinders: 12, layout: [[1, 3, 5, 7, 9, 11], [2, 4, 6, 8, 10, 12]], firingOrder: [1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10], firingIntervals: [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60] }
     };
-
-    function isMobile() {
-        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    }
 
     function logError(message) {
         // All logging now goes only to the console to avoid UI side-effects.
@@ -79,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    function playPulse() {
+    function playPulse(cylinderNumber) {
         if (!audioContext || audioContext.state !== 'running') {
             return;
         }
@@ -88,8 +86,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const gainNode = audioContext.createGain();
         gainNode.connect(audioContext.destination);
 
-        // Use uniform, pleasant sound parameters for all devices
-        const frequency = 120;
+        const toneSliderValue = parseFloat(toneSlider.value);
+        const baseFrequency = 120;
+        const disharmonyFactor = 20; // Controls the max pitch difference
+        const frequency = baseFrequency + (cylinderNumber - 1) * disharmonyFactor * toneSliderValue;
         const duration = 0.02;
         
         // Simplified envelope for maximum compatibility
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cylinder.parentNode.replaceChild(newCylinder, cylinder);
             
             newCylinder.classList.add('firing');
-            playPulse();
+            playPulse(cylinderNumber);
 
             // No need for setTimeout to remove the class, animation handles the visual state
         }
@@ -281,6 +281,10 @@ document.addEventListener('DOMContentLoaded', () => {
     rpmSlider.addEventListener('input', () => {
         rpmValue.textContent = rpmSlider.value;
         // The loop will automatically pick up the new RPM value, no restart needed.
+    });
+
+    toneSlider.addEventListener('input', () => {
+        toneValue.textContent = toneSlider.value;
     });
 
     engineSelect.addEventListener('change', () => {
