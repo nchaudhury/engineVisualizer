@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const startIdleButton = document.getElementById('start-idle-button');
     const startVisualButton = document.getElementById('start-visual-button');
     const sweepButton = document.getElementById('sweep-button');
+    const v12MusicButton = document.getElementById('v12-music-button');
     const toneSlider = document.getElementById('tone-slider');
     const toneValue = document.getElementById('tone-value');
     const visualizer = document.getElementById('visualizer');
@@ -303,6 +304,21 @@ document.addEventListener('DOMContentLoaded', () => {
     startIdleButton.addEventListener('click', startIdle);
     startVisualButton.addEventListener('click', startVisual);
     unlockAudioButton.addEventListener('click', initAudio);
+
+    v12MusicButton.addEventListener('click', () => {
+        engineSelect.value = 'v12';
+        setupVisualizer();
+
+        rpmSlider.value = 50;
+        rpmValue.textContent = 50;
+
+        toneSlider.value = 1;
+        toneValue.textContent = 1;
+
+        if (!isRunning) {
+            startEngine();
+        }
+    });
 
     setupVisualizer();
 });
