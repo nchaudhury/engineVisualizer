@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const audioStatus = document.getElementById('audio-status');
 
     let audioContext;
+    let isAudioInitialized = false;
     let isRunning = false;
     let sweepInterval;
     let animationFrameId;
@@ -69,31 +70,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function initAudio() {
-        if (audioContext) return; // Already initialized
+        if (isAudioInitialized) return true;
 
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        audioStatus.textContent = 'Audio: Initializing...';
+        return new Promise((resolve, reject) => {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
 
-        if (audioContext.state === 'suspended') {
-            audioContext.resume().then(() => {
-                playSilentSound();
+            if (audioContext.state === 'suspended') {
+                audioContext.resume().then(() => {
+                    const buffer = audioContext.createBuffer(1, 1, 22050);
+                    const source = audioContext.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(audioContext.destination);
+                    source.start(0);
+                    
+                    isAudioInitialized = true;
+                    audioStatus.textContent = 'Audio: Active';
+                    resolve(true);
+                }).catch(e => {
+                    console.error("AudioContext resume failed", e);
+                    audioStatus.textContent = 'Audio: Error';
+                    reject(false);
+                });
+            } else {
+                isAudioInitialized = true;
                 audioStatus.textContent = 'Audio: Active';
-            }).catch(e => {
-                console.error("AudioContext resume failed", e);
-                audioStatus.textContent = 'Audio: Error';
-            });
-        } else {
-            playSilentSound();
-            audioStatus.textContent = 'Audio: Active';
-        }
-    }
-
-    function playSilentSound() {
-        const buffer = audioContext.createBuffer(1, 1, 22050);
-        const source = audioContext.createBufferSource();
-        source.buffer = buffer;
-        source.connect(audioContext.destination);
-        source.start(0);
+                resolve(true);
+            }
+        });
     }
 
     function playPulse() {
@@ -150,10 +155,10 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
-    function startEngine() {
-        if (!audioContext) {
-            audioStatus.textContent = 'Audio: Click/Tap to enable';
-            return;
+    async function startEngine() {
+        if (!isAudioInitialized) {
+            const audioReady = await initAudio();
+            if (!audioReady) return;
         }
         
         if (isRunning) {
@@ -185,10 +190,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function startSweep() {
-        if (!audioContext) {
-            audioStatus.textContent = 'Audio: Click/Tap to enable';
-            return;
+    async function startSweep() {
+        if (!isAudioInitialized) {
+            const audioReady = await initAudio();
+            if (!audioReady) return;
         }
 
         if (sweepInterval) {
@@ -244,16 +249,6 @@ document.addEventListener('DOMContentLoaded', () => {
     sweepButton.addEventListener('click', startSweep);
     startIdleButton.addEventListener('click', startIdle);
     startVisualButton.addEventListener('click', startVisual);
-
-    // One-time listener to unlock audio on first user interaction
-    function unlockAudio() {
-        initAudio();
-        document.removeEventListener('click', unlockAudio);
-        document.removeEventListener('touchstart', unlockAudio);
-    }
-
-    document.addEventListener('click', unlockAudio);
-    document.addEventListener('touchstart', unlockAudio);
 
     setupVisualizer();
 });
