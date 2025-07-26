@@ -97,8 +97,15 @@ document.addEventListener('DOMContentLoaded', () => {
         oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
         gainNode.gain.setValueAtTime(1, audioContext.currentTime);
         gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
-        oscillator.start(audioContext.currentTime);
-        oscillator.stop(audioContext.currentTime + duration);
+        
+        // Use start/stop for modern browsers, fall back to noteOn/noteOff for older Safari versions
+        if (oscillator.start) {
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        } else {
+            oscillator.noteOn(audioContext.currentTime);
+            oscillator.noteOff(audioContext.currentTime + duration);
+        }
     }
 
     function fireCylinder(cylinderNumber) {
@@ -136,25 +143,6 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
-    function finishAudioInit() {
-        logError("Finalizing audio initialization.");
-        isAudioInitialized = true;
-        audioStatus.textContent = 'Audio: Active';
-        audioUnlockGroup.style.display = 'none';
-        engineControls.style.display = 'block';
-
-        // Play and pause a silent sound to help with iOS audio routing.
-        const playPromise = unlockAudioElement.play();
-        if (playPromise !== undefined) {
-            playPromise.then(() => {
-                unlockAudioElement.pause();
-                logError("Silent audio played and paused to prime output.");
-            }).catch(error => {
-                logError(`Silent audio priming failed: ${error}`);
-            });
-        }
-    }
-
     function initAudio() {
         if (isAudioInitialized) {
             logError("Audio is already initialized.");
@@ -166,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Create context if it doesn't exist.
         if (!audioContext) {
             try {
+                // Use webkit prefix for older iOS versions
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 logError("New AudioContext created.");
             } catch (e) {
@@ -177,20 +166,48 @@ document.addEventListener('DOMContentLoaded', () => {
 
         logError(`AudioContext state is: ${audioContext.state}`);
 
-        // If context is suspended, it needs to be resumed by a user gesture.
-        if (audioContext.state === 'suspended') {
-            audioContext.resume().then(() => {
-                logError(`AudioContext resumed. New state: ${audioContext.state}`);
-                finishAudioInit();
-            }).catch(e => {
-                logError(`AudioContext.resume() failed: ${e}`);
-                audioStatus.textContent = 'Audio: Error';
-            });
-        } else if (audioContext.state === 'running') {
-            // If it's already running, we're good to go.
-            logError("AudioContext is already running.");
-            finishAudioInit();
-        }
+        const unlockAudio = () => {
+            // The context must be resumed (or created) in a user gesture.
+            // We also play a silent sound within the same gesture to ensure
+            // the audio output is correctly routed on iOS.
+            if (audioContext.state === 'suspended') {
+                audioContext.resume().then(() => {
+                    logError(`AudioContext resumed. New state: ${audioContext.state}`);
+                    playSilentSoundAndFinalize();
+                }).catch(e => {
+                    logError(`AudioContext.resume() failed: ${e}`);
+                    audioStatus.textContent = 'Audio: Error';
+                });
+            } else if (audioContext.state === 'running') {
+                logError("AudioContext is already running.");
+                playSilentSoundAndFinalize();
+            }
+        };
+
+        const playSilentSoundAndFinalize = () => {
+            // Create a silent buffer. This is a common technique to prime the audio system on iOS.
+            const buffer = audioContext.createBuffer(1, 1, 22050); // 1 frame, 1 channel, 22050Hz sample rate
+            const source = audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioContext.destination);
+            
+            // Use start for modern browsers, fall back to noteOn for older Safari versions
+            if (source.start) {
+                source.start(0);
+            } else {
+                source.noteOn(0);
+            }
+            logError("Played a silent sound to unlock/prime audio output.");
+
+            // Finalize the UI setup
+            isAudioInitialized = true;
+            audioStatus.textContent = 'Audio: Active';
+            audioUnlockGroup.style.display = 'none';
+            engineControls.style.display = 'block';
+            logError("Audio unlocked and ready.");
+        };
+
+        unlockAudio();
     }
 
     function startEngine() {
