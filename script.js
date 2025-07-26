@@ -1,0 +1,213 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const engineSelect = document.getElementById('engine-select');
+    const rpmSlider = document.getElementById('rpm-slider');
+    const rpmValue = document.getElementById('rpm-value');
+    const startButton = document.getElementById('start-button');
+    const startIdleButton = document.getElementById('start-idle-button');
+    const startVisualButton = document.getElementById('start-visual-button');
+    const sweepButton = document.getElementById('sweep-button');
+    const visualizer = document.getElementById('visualizer');
+    const engineInfo = document.getElementById('engine-info');
+
+    let audioContext;
+    let isRunning = false;
+    let sweepInterval;
+    let animationFrameId;
+    let lastFireTime = 0;
+    let fireIndex = 0;
+
+    const engineData = {
+        inline3: { name: 'Inline 3', cylinders: 3, layout: [[1, 2, 3]], firingOrder: [1, 3, 2], firingIntervals: [240, 240, 240] },
+        inline4: { name: 'Inline 4 (Flatplane)', cylinders: 4, layout: [[1, 2, 3, 4]], firingOrder: [1, 3, 4, 2], firingIntervals: [180, 180, 180, 180] },
+        inline4_crossplane: { name: 'Inline 4 (Crossplane)', cylinders: 4, layout: [[1, 2, 3, 4]], firingOrder: [1, 3, 2, 4], firingIntervals: [270, 180, 90, 180] },
+        inline5: { name: 'Inline 5', cylinders: 5, layout: [[1, 2, 3, 4, 5]], firingOrder: [1, 2, 4, 5, 3], firingIntervals: [144, 144, 144, 144, 144] },
+        v4_narrow: { name: 'V4 (Narrow Angle)', cylinders: 4, layout: [[1, 3], [2, 4]], firingOrder: [1, 3, 2, 4], firingIntervals: [180, 193, 180, 167] },
+        v6: { name: 'V6', cylinders: 6, layout: [[1, 3, 5], [2, 4, 6]], firingOrder: [1, 2, 3, 4, 5, 6], firingIntervals: [120, 120, 120, 120, 120, 120] },
+        vr6: { name: 'VR6', cylinders: 6, layout: [[1, 3, 5], [2, 4, 6]], firingOrder: [1, 5, 3, 6, 2, 4], firingIntervals: [120, 120, 120, 120, 120, 120] },
+        boxer4: { name: 'Boxer 4', cylinders: 4, layout: [[1, 3], [2, 4]], firingOrder: [1, 4, 3, 2], firingIntervals: [180, 180, 180, 180] },
+        boxer6: { name: 'Boxer 6', cylinders: 6, layout: [[1, 3, 5], [2, 4, 6]], firingOrder: [1, 6, 2, 4, 3, 5], firingIntervals: [120, 120, 120, 120, 120, 120] },
+        inline6: { name: 'Inline 6', cylinders: 6, layout: [[1, 2, 3, 4, 5, 6]], firingOrder: [1, 5, 3, 6, 2, 4], firingIntervals: [120, 120, 120, 120, 120, 120] },
+        v8_crossplane: { name: 'V8 (Crossplane)', cylinders: 8, layout: [[1, 3, 5, 7], [2, 4, 6, 8]], firingOrder: [1, 8, 4, 3, 6, 5, 7, 2], firingIntervals: [90, 90, 90, 180, 90, 90, 90, 90] },
+        v8_flatplane: { name: 'V8 (Flatplane)', cylinders: 8, layout: [[1, 3, 5, 7], [2, 4, 6, 8]], firingOrder: [1, 5, 2, 6, 4, 8, 3, 7], firingIntervals: [90, 90, 90, 90, 90, 90, 90, 90] },
+        v10: { name: 'V10', cylinders: 10, layout: [[1, 3, 5, 7, 9], [2, 4, 6, 8, 10]], firingOrder: [1, 6, 5, 10, 2, 7, 3, 8, 4, 9], firingIntervals: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72] },
+        v12: { name: 'V12', cylinders: 12, layout: [[1, 3, 5, 7, 9, 11], [2, 4, 6, 8, 10, 12]], firingOrder: [1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10], firingIntervals: [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60] }
+    };
+
+    function setupVisualizer() {
+        visualizer.innerHTML = '';
+        engineInfo.innerHTML = '';
+        visualizer.className = ''; // Reset class
+        const selectedEngine = engineData[engineSelect.value];
+        visualizer.classList.add(`layout-${selectedEngine.cylinders}-cyl`);
+
+        selectedEngine.layout.forEach(row => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'cylinder-row';
+            row.forEach(cylNumber => {
+                const cylinder = document.createElement('div');
+                cylinder.className = 'cylinder';
+                cylinder.id = `cylinder-${cylNumber}`;
+                cylinder.textContent = cylNumber;
+                rowDiv.appendChild(cylinder);
+            });
+            visualizer.appendChild(rowDiv);
+        });
+
+        const firingOrderText = selectedEngine.firingOrder.join(' - ');
+        const intervalsText = selectedEngine.firingIntervals.join('° - ') + '°';
+
+        engineInfo.innerHTML = `
+            <h3>${selectedEngine.name}</h3>
+            <p><strong>Firing Order:</strong> ${firingOrderText}</p>
+            <p><strong>Crank Spacing:</strong> ${intervalsText}</p>
+        `;
+    }
+
+    function playPulse() {
+        if (!audioContext) return;
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(120, audioContext.currentTime); // Slightly higher pitch for clarity
+        gainNode.gain.setValueAtTime(1, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.02);
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.02);
+    }
+
+    function fireCylinder(cylinderNumber) {
+        const cylinder = document.getElementById(`cylinder-${cylinderNumber}`);
+        if (cylinder) {
+            cylinder.classList.add('firing');
+            playPulse();
+            setTimeout(() => {
+                cylinder.classList.remove('firing');
+            }, 20); // Shorten visual flash to match audio
+        }
+    }
+
+    function engineLoop(timestamp) {
+        if (!isRunning) return;
+
+        const rpm = parseInt(rpmSlider.value);
+        const selectedEngine = engineData[engineSelect.value];
+        const crankRotationTime = 60 / rpm;
+
+        const angleDiff = selectedEngine.firingIntervals[fireIndex];
+        const delay = (angleDiff / 360) * crankRotationTime * 1000; // in ms
+
+        if (timestamp - lastFireTime >= delay) {
+            const cylinderToFire = selectedEngine.firingOrder[fireIndex];
+            fireCylinder(cylinderToFire);
+            
+            fireIndex = (fireIndex + 1) % selectedEngine.cylinders;
+            lastFireTime = timestamp;
+        }
+
+        animationFrameId = requestAnimationFrame(engineLoop);
+    }
+
+    function startEngine() {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+        
+        if (isRunning) {
+            isRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            startButton.textContent = 'Start Engine';
+        } else {
+            isRunning = true;
+            fireIndex = 0;
+            lastFireTime = performance.now();
+            animationFrameId = requestAnimationFrame(engineLoop);
+            startButton.textContent = 'Stop Engine';
+        }
+    }
+
+    function startIdle() {
+        rpmSlider.value = 1500;
+        rpmValue.textContent = 1500;
+        if (!isRunning) {
+            startEngine();
+        }
+    }
+
+    function startVisual() {
+        rpmSlider.value = 200;
+        rpmValue.textContent = 200;
+        if (!isRunning) {
+            startEngine();
+        }
+    }
+
+    function startSweep() {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+
+        if (sweepInterval) {
+            clearInterval(sweepInterval);
+            sweepInterval = null;
+            sweepButton.textContent = 'Sweep RPM';
+            if (isRunning) {
+                startEngine(); // Stop the engine
+            }
+            return;
+        }
+
+        if (!isRunning) {
+            startEngine();
+        }
+
+        sweepButton.textContent = 'Stop Sweep';
+        let currentRpm = 1000;
+        rpmSlider.value = currentRpm;
+        rpmValue.textContent = currentRpm;
+
+        sweepInterval = setInterval(() => {
+            currentRpm += 50; 
+            if (currentRpm > 10000) {
+                currentRpm = 10000;
+                clearInterval(sweepInterval);
+                sweepInterval = null;
+                sweepButton.textContent = 'Sweep RPM';
+                startEngine(); // Stop engine after sweep
+            }
+            rpmSlider.value = currentRpm;
+            rpmValue.textContent = currentRpm;
+        }, 100);
+    }
+
+    rpmSlider.addEventListener('input', () => {
+        rpmValue.textContent = rpmSlider.value;
+        // The loop will automatically pick up the new RPM value, no restart needed.
+    });
+
+    engineSelect.addEventListener('change', () => {
+        const wasRunning = isRunning;
+        if (wasRunning) {
+            startEngine(); // Stop engine
+        }
+        setupVisualizer();
+        if (wasRunning) {
+            startEngine(); // Restart with new engine
+        }
+    });
+
+    startButton.addEventListener('click', startEngine);
+    sweepButton.addEventListener('click', startSweep);
+    startIdleButton.addEventListener('click', startIdle);
+    startVisualButton.addEventListener('click', startVisual);
+
+    setupVisualizer();
+});
