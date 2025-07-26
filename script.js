@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const visualizer = document.getElementById('visualizer');
     const engineInfo = document.getElementById('engine-info');
     const audioStatus = document.getElementById('audio-status');
+    const unlockAudioElement = document.getElementById('unlock-audio');
 
     let audioContext;
     let isAudioInitialized = false;
@@ -70,33 +71,56 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function initAudio() {
-        if (isAudioInitialized) return true;
+        if (isAudioInitialized) return Promise.resolve(true);
 
         return new Promise((resolve, reject) => {
-            if (!audioContext) {
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            }
-
-            if (audioContext.state === 'suspended') {
-                audioContext.resume().then(() => {
-                    const buffer = audioContext.createBuffer(1, 1, 22050);
-                    const source = audioContext.createBufferSource();
-                    source.buffer = buffer;
-                    source.connect(audioContext.destination);
-                    source.start(0);
+            // First, play and pause the silent audio element to unlock speaker playback on iOS
+            const playPromise = unlockAudioElement.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    unlockAudioElement.pause();
                     
-                    isAudioInitialized = true;
-                    audioStatus.textContent = 'Audio: Active';
-                    resolve(true);
-                }).catch(e => {
-                    console.error("AudioContext resume failed", e);
-                    audioStatus.textContent = 'Audio: Error';
-                    reject(false);
+                    // Now, initialize the AudioContext
+                    if (!audioContext) {
+                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+
+                    if (audioContext.state === 'suspended') {
+                        audioContext.resume().then(() => {
+                            isAudioInitialized = true;
+                            audioStatus.textContent = 'Audio: Active';
+                            resolve(true);
+                        }).catch(e => {
+                            console.error("AudioContext resume failed", e);
+                            audioStatus.textContent = 'Audio: Error';
+                            reject(false);
+                        });
+                    } else {
+                        isAudioInitialized = true;
+                        audioStatus.textContent = 'Audio: Active';
+                        resolve(true);
+                    }
+                }).catch(error => {
+                    console.error("Silent audio playback failed", error);
+                    // Still try to initialize AudioContext as a fallback
+                    if (!audioContext) {
+                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+                    if (audioContext.state === 'suspended') {
+                        audioContext.resume().then(() => {
+                            isAudioInitialized = true;
+                            audioStatus.textContent = 'Audio: Active';
+                            resolve(true);
+                        }).catch(e => {
+                             audioStatus.textContent = 'Audio: Error';
+                             reject(false);
+                        });
+                    } else {
+                         isAudioInitialized = true;
+                         audioStatus.textContent = 'Audio: Active';
+                         resolve(true);
+                    }
                 });
-            } else {
-                isAudioInitialized = true;
-                audioStatus.textContent = 'Audio: Active';
-                resolve(true);
             }
         });
     }
