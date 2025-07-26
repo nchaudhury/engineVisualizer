@@ -33,6 +33,10 @@ document.addEventListener('DOMContentLoaded', () => {
         v12: { name: 'V12', cylinders: 12, layout: [[1, 3, 5, 7, 9, 11], [2, 4, 6, 8, 10, 12]], firingOrder: [1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10], firingIntervals: [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60] }
     };
 
+    function isMobile() {
+        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    }
+
     function setupVisualizer() {
         visualizer.innerHTML = '';
         engineInfo.innerHTML = '';
@@ -71,7 +75,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gainNode.connect(audioContext.destination);
 
         oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(120, audioContext.currentTime); // Slightly higher pitch for clarity
+        const frequency = isMobile() ? 880 : 120; // Higher frequency for mobile
+        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
         gainNode.gain.setValueAtTime(1, audioContext.currentTime);
         gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.02);
         oscillator.start(audioContext.currentTime);
