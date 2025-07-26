@@ -67,6 +67,15 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
+    function initAudio() {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume().catch(e => console.error("AudioContext resume failed", e));
+        }
+    }
+
     function playPulse() {
         if (!audioContext) return;
         const oscillator = audioContext.createOscillator();
@@ -122,12 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startEngine() {
-        if (!audioContext) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioContext.state === 'suspended') {
-            audioContext.resume();
-        }
+        initAudio();
         
         if (isRunning) {
             isRunning = false;
@@ -143,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startIdle() {
+        initAudio();
         rpmSlider.value = 1500;
         rpmValue.textContent = 1500;
         if (!isRunning) {
@@ -151,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startVisual() {
+        initAudio();
         rpmSlider.value = 200;
         rpmValue.textContent = 200;
         if (!isRunning) {
@@ -159,12 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startSweep() {
-        if (!audioContext) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioContext.state === 'suspended') {
-            audioContext.resume();
-        }
+        initAudio();
 
         if (sweepInterval) {
             clearInterval(sweepInterval);
