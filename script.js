@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let animationFrameId;
     let lastFireTime = 0;
     let fireIndex = 0;
+    let activeNodes = []; // Array to hold active audio nodes to prevent garbage collection
 
     const engineData = {
         inline3: { name: 'Inline 3', cylinders: 3, layout: [[1, 2, 3]], firingOrder: [1, 3, 2], firingIntervals: [240, 240, 240] },
@@ -83,29 +84,52 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     function playPulse() {
-        if (!audioContext) return;
-        const oscillator = audioContext.createOscillator();
+        if (!audioContext || audioContext.state !== 'running') {
+            return; // Don't play if context isn't running
+        }
+
+        const now = audioContext.currentTime;
         const gainNode = audioContext.createGain();
-        oscillator.connect(gainNode);
         gainNode.connect(audioContext.destination);
 
         const isMobileDevice = isMobile();
-        const frequency = isMobileDevice ? 880 : 120;
-        const duration = isMobileDevice ? 0.05 : 0.02; // Longer pulse for mobile
-        
-        oscillator.type = isMobileDevice ? 'sawtooth' : 'sine'; // Richer tone for mobile
-        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
-        gainNode.gain.setValueAtTime(1, audioContext.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
-        
-        // Use start/stop for modern browsers, fall back to noteOn/noteOff for older Safari versions
+        const frequency = isMobileDevice ? 440 : 120;
+        const duration = isMobileDevice ? 0.08 : 0.02;
+        const attackTime = 0.005;
+
+        // Create a volume envelope
+        gainNode.gain.setValueAtTime(0, now);
+        gainNode.gain.linearRampToValueAtTime(1, now + attackTime);
+        gainNode.gain.linearRampToValueAtTime(0, now + duration);
+
+        const oscillator = audioContext.createOscillator();
+        oscillator.connect(gainNode);
+        oscillator.type = isMobileDevice ? 'square' : 'sine';
+        oscillator.frequency.setValueAtTime(frequency, now);
+
+        // Keep a reference to the nodes to prevent garbage collection
+        const nodeSet = { oscillator, gainNode };
+        activeNodes.push(nodeSet);
+
+        // Play the sound
         if (oscillator.start) {
-            oscillator.start(audioContext.currentTime);
-            oscillator.stop(audioContext.currentTime + duration);
+            oscillator.start(now);
+            oscillator.stop(now + duration);
         } else {
-            oscillator.noteOn(audioContext.currentTime);
-            oscillator.noteOff(audioContext.currentTime + duration);
+            oscillator.noteOn(now);
+            oscillator.noteOff(now + duration);
         }
+
+        // Clean up the nodes after they have finished playing to prevent memory leaks
+        setTimeout(() => {
+            oscillator.disconnect();
+            gainNode.disconnect();
+            // Remove the nodeSet from the activeNodes array
+            const index = activeNodes.indexOf(nodeSet);
+            if (index > -1) {
+                activeNodes.splice(index, 1);
+            }
+        }, (duration + 0.1) * 1000); // Cleanup after the sound has definitely finished
     }
 
     function fireCylinder(cylinderNumber) {
