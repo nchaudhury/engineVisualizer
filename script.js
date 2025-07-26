@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sweepButton = document.getElementById('sweep-button');
     const visualizer = document.getElementById('visualizer');
     const engineInfo = document.getElementById('engine-info');
+    const audioStatus = document.getElementById('audio-status');
 
     let audioContext;
     let isRunning = false;
@@ -68,12 +69,31 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function initAudio() {
-        if (!audioContext) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
+        if (audioContext) return; // Already initialized
+
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        audioStatus.textContent = 'Audio: Initializing...';
+
         if (audioContext.state === 'suspended') {
-            audioContext.resume().catch(e => console.error("AudioContext resume failed", e));
+            audioContext.resume().then(() => {
+                playSilentSound();
+                audioStatus.textContent = 'Audio: Active';
+            }).catch(e => {
+                console.error("AudioContext resume failed", e);
+                audioStatus.textContent = 'Audio: Error';
+            });
+        } else {
+            playSilentSound();
+            audioStatus.textContent = 'Audio: Active';
         }
+    }
+
+    function playSilentSound() {
+        const buffer = audioContext.createBuffer(1, 1, 22050);
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioContext.destination);
+        source.start(0);
     }
 
     function playPulse() {
@@ -131,7 +151,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startEngine() {
-        initAudio();
+        if (!audioContext) {
+            audioStatus.textContent = 'Audio: Click/Tap to enable';
+            return;
+        }
         
         if (isRunning) {
             isRunning = false;
@@ -147,7 +170,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startIdle() {
-        initAudio();
         rpmSlider.value = 1500;
         rpmValue.textContent = 1500;
         if (!isRunning) {
@@ -156,7 +178,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startVisual() {
-        initAudio();
         rpmSlider.value = 200;
         rpmValue.textContent = 200;
         if (!isRunning) {
@@ -165,7 +186,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function startSweep() {
-        initAudio();
+        if (!audioContext) {
+            audioStatus.textContent = 'Audio: Click/Tap to enable';
+            return;
+        }
 
         if (sweepInterval) {
             clearInterval(sweepInterval);
@@ -220,6 +244,16 @@ document.addEventListener('DOMContentLoaded', () => {
     sweepButton.addEventListener('click', startSweep);
     startIdleButton.addEventListener('click', startIdle);
     startVisualButton.addEventListener('click', startVisual);
+
+    // One-time listener to unlock audio on first user interaction
+    function unlockAudio() {
+        initAudio();
+        document.removeEventListener('click', unlockAudio);
+        document.removeEventListener('touchstart', unlockAudio);
+    }
+
+    document.addEventListener('click', unlockAudio);
+    document.addEventListener('touchstart', unlockAudio);
 
     setupVisualizer();
 });

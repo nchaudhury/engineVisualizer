@@ -129,3 +129,12 @@ button:hover {
     font-family: 'Courier New', Courier, monospace;
     font-size: 1.1em;
 }
+
+#audio-status {
+    margin-bottom: 20px;
+    padding: 10px;
+    background-color: #3a3a3a;
+    border-radius: 5px;
+    color: #ccc;
+    font-weight: bold;
+}
