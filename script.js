@@ -88,9 +88,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const gainNode = audioContext.createGain();
         gainNode.connect(audioContext.destination);
 
-        const isMobileDevice = isMobile();
-        const frequency = isMobileDevice ? 420 : 120;
-        const duration = isMobileDevice ? 0.04 : 0.02;
+        // Use uniform, pleasant sound parameters for all devices
+        const frequency = 120;
+        const duration = 0.02;
         
         // Simplified envelope for maximum compatibility
         gainNode.gain.setValueAtTime(1, now);
@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const oscillator = audioContext.createOscillator();
         oscillator.connect(gainNode);
-        oscillator.type = isMobileDevice ? 'square' : 'sine';
+        oscillator.type = 'sine'; // Use a smooth sine wave for all devices
         oscillator.frequency.setValueAtTime(frequency, now);
 
         const nodeSet = { oscillator, gainNode };
