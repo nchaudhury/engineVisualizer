@@ -84,11 +84,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     function playPulse() {
+        logError(`playPulse called. Context state: ${audioContext ? audioContext.state : 'null'}`);
         if (!audioContext || audioContext.state !== 'running') {
-            return; // Don't play if context isn't running
+            logError("playPulse returned early: context not running.");
+            return;
         }
 
         const now = audioContext.currentTime;
+        logError(`AudioContext currentTime: ${now}`);
         const gainNode = audioContext.createGain();
         gainNode.connect(audioContext.destination);
 
@@ -96,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const frequency = isMobileDevice ? 440 : 120;
         const duration = isMobileDevice ? 0.08 : 0.02;
         const attackTime = 0.005;
+        logError(`Pulse params: freq=${frequency}, duration=${duration}`);
 
         // Create a volume envelope
         gainNode.gain.setValueAtTime(0, now);
@@ -110,18 +114,24 @@ document.addEventListener('DOMContentLoaded', () => {
         // Keep a reference to the nodes to prevent garbage collection
         const nodeSet = { oscillator, gainNode };
         activeNodes.push(nodeSet);
+        logError(`Node set pushed to activeNodes. Count: ${activeNodes.length}`);
 
         // Play the sound
         if (oscillator.start) {
+            logError("Using oscillator.start()");
             oscillator.start(now);
             oscillator.stop(now + duration);
         } else {
+            logError("Using oscillator.noteOn()");
             oscillator.noteOn(now);
             oscillator.noteOff(now + duration);
         }
 
         // Clean up the nodes after they have finished playing to prevent memory leaks
+        const cleanupTime = (duration + 0.1) * 1000;
+        logError(`Setting cleanup timeout for ${cleanupTime}ms`);
         setTimeout(() => {
+            logError("Cleanup timeout fired. Disconnecting nodes.");
             oscillator.disconnect();
             gainNode.disconnect();
             // Remove the nodeSet from the activeNodes array
@@ -129,10 +139,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (index > -1) {
                 activeNodes.splice(index, 1);
             }
-        }, (duration + 0.1) * 1000); // Cleanup after the sound has definitely finished
+            logError(`Node set removed. activeNodes count: ${activeNodes.length}`);
+        }, cleanupTime);
     }
 
     function fireCylinder(cylinderNumber) {
+        logError(`fireCylinder called for cylinder: ${cylinderNumber}`);
         const cylinder = document.getElementById(`cylinder-${cylinderNumber}`);
         if (cylinder) {
             // Clone and replace the node to restart the animation
