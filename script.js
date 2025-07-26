@@ -10,6 +10,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const engineInfo = document.getElementById('engine-info');
     const audioStatus = document.getElementById('audio-status');
     const unlockAudioElement = document.getElementById('unlock-audio');
+    const unlockAudioButton = document.getElementById('unlock-audio-button');
+    const audioUnlockGroup = document.getElementById('audio-unlock-group');
+    const engineControls = document.getElementById('engine-controls');
+    const errorLog = document.getElementById('error-log');
 
     let audioContext;
     let isAudioInitialized = false;
@@ -38,6 +42,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function isMobile() {
         return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    }
+
+    function logError(message) {
+        console.error(message);
+        const p = document.createElement('p');
+        p.textContent = message;
+        errorLog.appendChild(p);
     }
 
     function setupVisualizer() {
@@ -125,31 +136,43 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
-    function startEngine() {
-        if (!isAudioInitialized) {
-            if (!audioContext) {
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            }
+    function initAudio() {
+        if (isAudioInitialized) return;
+        logError("Attempting to initialize audio...");
 
-            const playPromise = unlockAudioElement.play();
-            if (playPromise !== undefined) {
-                playPromise.then(() => {
-                    unlockAudioElement.pause();
-                    if (audioContext.state === 'suspended') {
-                        return audioContext.resume();
-                    }
-                }).then(() => {
-                    isAudioInitialized = true;
-                    audioStatus.textContent = 'Audio: Active';
-                    toggleEngineState();
-                }).catch(e => {
-                    console.error("Audio initialization failed", e);
-                    audioStatus.textContent = 'Audio: Error';
-                });
-            }
-        } else {
-            toggleEngineState();
+        if (!audioContext) {
+            logError("Creating new AudioContext...");
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
+
+        logError(`AudioContext state: ${audioContext.state}`);
+        const playPromise = unlockAudioElement.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                logError("Silent audio played successfully.");
+                unlockAudioElement.pause();
+                if (audioContext.state === 'suspended') {
+                    logError("Resuming AudioContext...");
+                    return audioContext.resume();
+                }
+            }).then(() => {
+                logError("AudioContext resumed successfully.");
+                isAudioInitialized = true;
+                audioStatus.textContent = 'Audio: Active';
+                audioUnlockGroup.style.display = 'none';
+                engineControls.style.display = 'block';
+            }).catch(e => {
+                const errorMessage = e ? e.toString() : "Unknown error";
+                logError(`Audio initialization failed: ${errorMessage}`);
+                audioStatus.textContent = 'Audio: Error - Please try again';
+            });
+        } else {
+            logError("play() did not return a promise.");
+        }
+    }
+
+    function startEngine() {
+        toggleEngineState();
     }
 
     function toggleEngineState() {
@@ -184,8 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function startSweep() {
         if (!isAudioInitialized) {
-            // On first click, this will just initialize audio. User will need to click again.
-            startEngine();
+            // This should not happen if the UI logic is correct
             return;
         }
 
@@ -242,6 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sweepButton.addEventListener('click', startSweep);
     startIdleButton.addEventListener('click', startIdle);
     startVisualButton.addEventListener('click', startVisual);
+    unlockAudioButton.addEventListener('click', initAudio);
 
     setupVisualizer();
 });

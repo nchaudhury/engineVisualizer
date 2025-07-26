@@ -33,16 +33,20 @@
                 <label for="rpm-slider">RPM: <span id="rpm-value">1000</span></label>
                 <input type="range" id="rpm-slider" min="10" max="10000" value="1000" step="10">
             </div>
-            <div class="control-group">
+            <div class="control-group" id="engine-controls" style="display: none;">
                 <button id="start-button">Start Engine</button>
                 <button id="start-idle-button">Start Idle</button>
                 <button id="start-visual-button">Start Visual</button>
                 <button id="sweep-button">Sweep RPM</button>
             </div>
+             <div class="control-group" id="audio-unlock-group">
+                <button id="unlock-audio-button">Enable Audio</button>
+            </div>
         </div>
-        <div id="audio-status">Audio: Muted</div>
+        <div id="audio-status">Audio: Disabled</div>
         <div id="visualizer"></div>
         <div id="engine-info"></div>
+        <div id="error-log"></div>
     </div>
     <audio id="unlock-audio" src="data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA" style="display:none"></audio>
     <script src="script.js"></script>

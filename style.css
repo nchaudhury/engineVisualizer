@@ -138,3 +138,17 @@ button:hover {
     color: #ccc;
     font-weight: bold;
 }
+
+#error-log {
+    margin-top: 20px;
+    padding: 10px;
+    background-color: #2c1a1a;
+    border: 1px solid #ff6b6b;
+    border-radius: 5px;
+    color: #ffcccc;
+    font-family: 'Courier New', Courier, monospace;
+    text-align: left;
+    max-height: 150px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
