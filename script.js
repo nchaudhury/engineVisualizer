@@ -89,8 +89,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gainNode.connect(audioContext.destination);
 
         const isMobileDevice = isMobile();
-        const frequency = isMobileDevice ? 440 : 120;
-        const duration = isMobileDevice ? 0.08 : 0.02;
+        const frequency = isMobileDevice ? 420 : 120;
+        const duration = isMobileDevice ? 0.04 : 0.02;
         
         // Simplified envelope for maximum compatibility
         gainNode.gain.setValueAtTime(1, now);
