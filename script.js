@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const visualizer = document.getElementById('visualizer');
     const engineInfo = document.getElementById('engine-info');
     const audioStatus = document.getElementById('audio-status');
-    const unlockAudioElement = document.getElementById('unlock-audio');
     const unlockAudioButton = document.getElementById('unlock-audio-button');
     const audioUnlockGroup = document.getElementById('audio-unlock-group');
     const engineControls = document.getElementById('engine-controls');
@@ -46,10 +45,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function logError(message) {
+        // All logging now goes only to the console to avoid UI side-effects.
         console.error(message);
-        const p = document.createElement('p');
-        p.textContent = message;
-        errorLog.appendChild(p);
     }
 
     function setupVisualizer() {
@@ -82,69 +79,52 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-
     function playPulse() {
-        logError(`playPulse called. Context state: ${audioContext ? audioContext.state : 'null'}`);
         if (!audioContext || audioContext.state !== 'running') {
-            logError("playPulse returned early: context not running.");
             return;
         }
 
         const now = audioContext.currentTime;
-        logError(`AudioContext currentTime: ${now}`);
         const gainNode = audioContext.createGain();
         gainNode.connect(audioContext.destination);
 
         const isMobileDevice = isMobile();
         const frequency = isMobileDevice ? 440 : 120;
         const duration = isMobileDevice ? 0.08 : 0.02;
-        const attackTime = 0.005;
-        logError(`Pulse params: freq=${frequency}, duration=${duration}`);
-
-        // Create a volume envelope
-        gainNode.gain.setValueAtTime(0, now);
-        gainNode.gain.linearRampToValueAtTime(1, now + attackTime);
-        gainNode.gain.linearRampToValueAtTime(0, now + duration);
+        
+        // Simplified envelope for maximum compatibility
+        gainNode.gain.setValueAtTime(1, now);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + duration);
 
         const oscillator = audioContext.createOscillator();
         oscillator.connect(gainNode);
         oscillator.type = isMobileDevice ? 'square' : 'sine';
         oscillator.frequency.setValueAtTime(frequency, now);
 
-        // Keep a reference to the nodes to prevent garbage collection
         const nodeSet = { oscillator, gainNode };
         activeNodes.push(nodeSet);
-        logError(`Node set pushed to activeNodes. Count: ${activeNodes.length}`);
 
-        // Play the sound
+        // Use a tiny delay on start to ensure the audio thread is ready
+        const startTime = now + 0.001;
         if (oscillator.start) {
-            logError("Using oscillator.start()");
-            oscillator.start(now);
-            oscillator.stop(now + duration);
+            oscillator.start(startTime);
+            oscillator.stop(startTime + duration);
         } else {
-            logError("Using oscillator.noteOn()");
-            oscillator.noteOn(now);
-            oscillator.noteOff(now + duration);
+            oscillator.noteOn(startTime);
+            oscillator.noteOff(startTime + duration);
         }
 
-        // Clean up the nodes after they have finished playing to prevent memory leaks
-        const cleanupTime = (duration + 0.1) * 1000;
-        logError(`Setting cleanup timeout for ${cleanupTime}ms`);
         setTimeout(() => {
-            logError("Cleanup timeout fired. Disconnecting nodes.");
             oscillator.disconnect();
             gainNode.disconnect();
-            // Remove the nodeSet from the activeNodes array
             const index = activeNodes.indexOf(nodeSet);
             if (index > -1) {
                 activeNodes.splice(index, 1);
             }
-            logError(`Node set removed. activeNodes count: ${activeNodes.length}`);
-        }, cleanupTime);
+        }, (duration + 0.1) * 1000);
     }
 
     function fireCylinder(cylinderNumber) {
-        logError(`fireCylinder called for cylinder: ${cylinderNumber}`);
         const cylinder = document.getElementById(`cylinder-${cylinderNumber}`);
         if (cylinder) {
             // Clone and replace the node to restart the animation
@@ -181,66 +161,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function initAudio() {
         if (isAudioInitialized) {
-            logError("Audio is already initialized.");
+            return;
+        }
+        
+        // Always create a new context on user gesture for maximum iOS compatibility.
+        try {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            audioStatus.textContent = 'Audio: Not Supported';
             return;
         }
 
-        logError("Attempting to initialize audio...");
-
-        // Create context if it doesn't exist.
-        if (!audioContext) {
-            try {
-                // Use webkit prefix for older iOS versions
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                logError("New AudioContext created.");
-            } catch (e) {
-                logError(`Failed to create AudioContext: ${e}`);
-                audioStatus.textContent = 'Audio: Not Supported';
-                return;
-            }
-        }
-
-        logError(`AudioContext state is: ${audioContext.state}`);
-
         const unlockAudio = () => {
-            // The context must be resumed (or created) in a user gesture.
-            // We also play a silent sound within the same gesture to ensure
-            // the audio output is correctly routed on iOS.
             if (audioContext.state === 'suspended') {
                 audioContext.resume().then(() => {
-                    logError(`AudioContext resumed. New state: ${audioContext.state}`);
                     playSilentSoundAndFinalize();
                 }).catch(e => {
-                    logError(`AudioContext.resume() failed: ${e}`);
                     audioStatus.textContent = 'Audio: Error';
                 });
             } else if (audioContext.state === 'running') {
-                logError("AudioContext is already running.");
                 playSilentSoundAndFinalize();
             }
         };
 
         const playSilentSoundAndFinalize = () => {
-            // Create a silent buffer. This is a common technique to prime the audio system on iOS.
-            const buffer = audioContext.createBuffer(1, 1, 22050); // 1 frame, 1 channel, 22050Hz sample rate
+            const buffer = audioContext.createBuffer(1, 1, 22050);
             const source = audioContext.createBufferSource();
             source.buffer = buffer;
             source.connect(audioContext.destination);
             
-            // Use start for modern browsers, fall back to noteOn for older Safari versions
             if (source.start) {
                 source.start(0);
             } else {
                 source.noteOn(0);
             }
-            logError("Played a silent sound to unlock/prime audio output.");
 
-            // Finalize the UI setup
             isAudioInitialized = true;
             audioStatus.textContent = 'Audio: Active';
             audioUnlockGroup.style.display = 'none';
             engineControls.style.display = 'block';
-            logError("Audio unlocked and ready.");
         };
 
         unlockAudio();
