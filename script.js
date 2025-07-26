@@ -79,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gainNode.connect(audioContext.destination);
 
         const isMobileDevice = isMobile();
-        const frequency = isMobileDevice ? 480 : 120;
-        const duration = isMobileDevice ? 0.04 : 0.02; // Longer pulse for mobile
+        const frequency = isMobileDevice ? 880 : 120;
+        const duration = isMobileDevice ? 0.05 : 0.02; // Longer pulse for mobile
         
         oscillator.type = isMobileDevice ? 'sawtooth' : 'sine'; // Richer tone for mobile
         oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
@@ -125,45 +125,31 @@ document.addEventListener('DOMContentLoaded', () => {
         animationFrameId = requestAnimationFrame(engineLoop);
     }
 
-    async function initAudio() {
-        if (isAudioInitialized) return;
-
-        // Create and resume the AudioContext
-        if (!audioContext) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
-
-        // Play the silent audio to unlock speakers on iOS
-        try {
-            await unlockAudioElement.play();
-            unlockAudioElement.pause();
-        } catch (error) {
-            console.error("Silent audio playback failed but continuing.", error);
-        }
-
-        if (audioContext.state === 'suspended') {
-            try {
-                await audioContext.resume();
-            } catch (e) {
-                console.error("AudioContext resume failed", e);
-                audioStatus.textContent = 'Audio: Error';
-                throw new Error("Could not resume audio context");
-            }
-        }
-        
-        isAudioInitialized = true;
-        audioStatus.textContent = 'Audio: Active';
-    }
-
-    async function startEngine() {
+    function startEngine() {
         if (!isAudioInitialized) {
-            try {
-                await initAudio();
-            } catch (e) {
-                return; // Stop if audio initialization fails
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
             }
+
+            const playPromise = unlockAudioElement.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    unlockAudioElement.pause();
+                    if (audioContext.state === 'suspended') {
+                        return audioContext.resume();
+                    }
+                }).then(() => {
+                    isAudioInitialized = true;
+                    audioStatus.textContent = 'Audio: Active';
+                    toggleEngineState();
+                }).catch(e => {
+                    console.error("Audio initialization failed", e);
+                    audioStatus.textContent = 'Audio: Error';
+                });
+            }
+        } else {
+            toggleEngineState();
         }
-        toggleEngineState();
     }
 
     function toggleEngineState() {
@@ -196,13 +182,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function startSweep() {
+    function startSweep() {
         if (!isAudioInitialized) {
-            try {
-                await initAudio();
-            } catch (e) {
-                return; // Stop if audio initialization fails
-            }
+            // On first click, this will just initialize audio. User will need to click again.
+            startEngine();
+            return;
         }
 
         if (sweepInterval) {
